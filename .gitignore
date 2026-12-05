@@ -5,9 +5,12 @@ CMakeFiles/
 CMakeCache.txt
 cmake_install.cmake
 Makefile
+Testing/
 
 *.o
 *.obj
+*.a
+*.lib
 *.exe
 *.out
 *.app
@@ -18,4 +21,5 @@ Makefile
 *.vcxproj*
 .idea/
 *.user
+
 **/backup.txt
