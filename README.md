@@ -10,23 +10,27 @@ Moteur de jeu d'echecs en console developpe en C++20 moderne, reposant sur une r
 
 ### Specifications & Technologies
 
-* **Langage :** C++ (Standard C++20 strict)
-* **Systeme de Build :** CMake (>= 3.20)
-* **Tests Unitaires :** GoogleTest (v1.15.2 via `FetchContent`) & CTest
-* **Architecture :** Separation entre le coeur metier (`Chess::Core`), l'interface console (`Client`) et les tests (`unit_tests`)
+- **Langage :** C++ (Standard C++20 strict)
+- **Systeme de Build :** CMake (>= 3.20)
+- **Tests Unitaires :** GoogleTest (v1.15.2 via `FetchContent`) & CTest (12 tests)
+- **Architecture :** Separation entre le coeur metier (`Chess::Core`), l'interface console (`Client`) et les tests (`unit_tests`)
 
 ### Etat Actuel du Projet
 
-* **Types & Structures (`Types.hpp`) :** Representation des pieces, couleurs, cases (`a1`–`h8`), droits de roque, coups (`Move`) et historique d'annulation (`UndoState`).
-* **Echiquier (`Board`) :**
-  * Gestion de 13 Bitboards (12 par type/couleur de piece + cases vides).
-  * Execution et annulation de coups (`makeMove` / `unmakeMove`) incluant roques, prise en passant, promotions et horloge des 50 coups.
-  * Detection d'attaques et d'echec (`isSquareAttacked`, `isInCheck`).
-  * Affichage console de la position et des metadonnees (`print`).
-* **Modules en cours de developpement :**
-  * `MoveGenerator` : Generation des coups legaux (squelette pret).
-  * `Engine` : Recherche du meilleur coup (squelette pret).
-  * `Client` : Boucle interactive en console (squelette pret).
+- **Types & Structures (`Types.hpp`) :** Representation des pieces, couleurs, cases (`a1`–`h8`), droits de roque, coups (`Move`) et historique d'annulation (`UndoState`).
+- **Echiquier (`Board`) :**
+  - Gestion de 13 Bitboards (12 par type/couleur de piece + cases vides).
+  - Execution et annulation de coups (`makeMove` / `unmakeMove`) incluant roques, prise en passant, promotions et horloge des 50 coups.
+  - Detection d'attaques et d'echec (`isSquareAttacked`, `isInCheck`).
+  - Affichage console de la position et des metadonnees (`print`).
+- **Generateur de Coups (`MoveGenerator`) :**
+  - Generation modulaire des coups pseudo-legaux par type de piece (pions, cavaliers, fous, tours, dames, roi, roques) avec extraction rapide via `std::countr_zero`.
+  - Filtrage des coups 100 % legaux (`generateLegalMoves`) garantissant la securite du roi (gestion des clouages et sorties d'echec).
+  - Support complet des regles speciales (double poussee, prise en passant, promotions en 4 pieces, petit et grand roque) et generation dediee des captures (`generateLegalCaptures`).
+  - Valide par tests unitaires GoogleTest et **Perft** sur la position initiale (profondeurs 1 a 3 : 20, 400 et 8 902 noeuds).
+- **Modules en cours de developpement :**
+  - `Engine` : Recherche du meilleur coup (squelette pret).
+  - `Client` : Boucle interactive en console (squelette pret).
 
 ### Structure du Projet
 
@@ -59,22 +63,18 @@ Moteur de jeu d'echecs en console developpe en C++20 moderne, reposant sur une r
 
 #### Prerequis
 
-* Un compilateur compatible C++20 (GCC 10+, Clang 12+, ou MSVC 2019+)
-* CMake 3.20 ou superieur
+- Un compilateur compatible C++20 (GCC 10+, Clang 12+, ou MSVC 2019+)
+- CMake 3.20 ou superieur
 
 #### Commandes rapides (MinGW / Windows)
 
 ```powershell
-# 1. Configurer le projet
 cmake -G "MinGW Makefiles" -B build
 
-# 2. Compiler l'application et les tests
 cmake --build build
 
-# 3. Lancer l'executable
 .\build\chess_engine.exe
 
-# 4. Executer les tests unitaires
 ctest --test-dir build --output-on-failure
 ```
 
@@ -88,23 +88,27 @@ Console chess engine developed in modern C++20, built on a Bitboard representati
 
 ### Specifications & Technologies
 
-* **Language:** C++ (Strict C++20 standard)
-* **Build System:** CMake (>= 3.20)
-* **Unit Testing:** GoogleTest (v1.15.2 via `FetchContent`) & CTest
-* **Architecture:** Separation between core engine logic (`Chess::Core`), console interface (`Client`), and unit tests (`unit_tests`)
+- **Language:** C++ (Strict C++20 standard)
+- **Build System:** CMake (>= 3.20)
+- **Unit Testing:** GoogleTest (v1.15.2 via `FetchContent`) & CTest (12 tests)
+- **Architecture:** Separation between core engine logic (`Chess::Core`), console interface (`Client`), and unit tests (`unit_tests`)
 
 ### Current Project Status
 
-* **Types & Structures (`Types.hpp`):** Representation of pieces, colors, squares (`a1`–`h8`), castling rights, moves (`Move`), and undo history (`UndoState`).
-* **Board (`Board`):**
-  * Management of 13 Bitboards (12 per piece type/color + empty squares).
-  * Move execution and rollback (`makeMove` / `unmakeMove`) supporting castling, en passant, promotions, and the 50-move rule clock.
-  * Attack and check detection (`isSquareAttacked`, `isInCheck`).
-  * Console rendering of the board state and game metadata (`print`).
-* **Modules in progress:**
-  * `MoveGenerator`: Legal move generation (skeleton ready).
-  * `Engine`: Best move search algorithm (skeleton ready).
-  * `Client`: Interactive console game loop (skeleton ready).
+- **Types & Structures (`Types.hpp`):** Representation of pieces, colors, squares (`a1`–`h8`), castling rights, moves (`Move`), and undo history (`UndoState`).
+- **Board (`Board`):**
+  - Management of 13 Bitboards (12 per piece type/color + empty squares).
+  - Move execution and rollback (`makeMove` / `unmakeMove`) supporting castling, en passant, promotions, and the 50-move rule clock.
+  - Attack and check detection (`isSquareAttacked`, `isInCheck`).
+  - Console rendering of the board state and game metadata (`print`).
+- **Move Generator (`MoveGenerator`):**
+  - Modular pseudo-legal move generation per piece type (pawns, knights, bishops, rooks, queens, king, castling) using fast bit scanning via `std::countr_zero`.
+  - Full legal move filtering (`generateLegalMoves`) ensuring king safety (pins and check evasions).
+  - Complete support for special rules (double pawn push, en passant, 4-piece promotions, kingside/queenside castling) and dedicated tactical capture generation (`generateLegalCaptures`).
+  - Verified with GoogleTest unit tests and **Perft** on the starting position (depths 1 to 3: 20, 400, and 8,902 nodes).
+- **Modules in progress:**
+  - `Engine`: Best move search algorithm (skeleton ready).
+  - `Client`: Interactive console game loop (skeleton ready).
 
 ### Project Structure
 
@@ -137,22 +141,18 @@ Console chess engine developed in modern C++20, built on a Bitboard representati
 
 #### Prerequisites
 
-* A C++20-compliant compiler (GCC 10+, Clang 12+, or MSVC 2019+)
-* CMake 3.20 or higher
+- A C++20-compliant compiler (GCC 10+, Clang 12+, or MSVC 2019+)
+- CMake 3.20 or higher
 
 #### Quick Start (MinGW / Windows)
 
 ```powershell
-# 1. Configure the project
 cmake -G "MinGW Makefiles" -B build
 
-# 2. Build the application and tests
 cmake --build build
 
-# 3. Run the executable
 .\build\chess_engine.exe
 
-# 4. Run unit tests
 ctest --test-dir build --output-on-failure
 ```
 
