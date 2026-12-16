@@ -1,4 +1,4 @@
-# ChessEngine (v4.0.0)
+# ChessEngine (v5.0.0)
 
 [Francais](#francais) | [English](#english)
 
@@ -6,11 +6,11 @@
 
 ## Francais
 
-Moteur de jeu d'echecs developpe en C++20 moderne, reposant sur une representation par Bitboards (`std::bitset<64>`), une architecture modulaire CMake, une interface graphique interactive en C++ natif (SFML 2.6.2) et une suite de tests unitaires automatises avec GoogleTest.
+Moteur de jeu d'echecs developpe en C++20 moderne, reposant sur une representation par Bitboards (`std::bitset<64>`), une architecture modulaire CMake, une intelligence artificielle Min-Max avec elagage Alpha-Beta, une interface graphique interactive en C++ natif (SFML 2.6.2) et une suite de tests unitaires automatises avec GoogleTest.
 
 ### Specifications & Technologies
 
-- **Version :** 4.0.0
+- **Version :** 5.0.0
 - **Langage :** C++ (Standard C++20 strict)
 - **Systeme de Build :** CMake (>= 3.20)
 - **Interface Graphique :** SFML 2.6.2 (liaison statique automatique via `FetchContent`)
@@ -30,13 +30,16 @@ Moteur de jeu d'echecs developpe en C++20 moderne, reposant sur une representati
   - Filtrage des coups 100 % legaux (`generateLegalMoves`) garantissant la securite du roi (gestion des clouages et sorties d'echec).
   - Support complet des regles speciales (double poussee, prise en passant, promotions et sous-promotions en 4 pieces, petit et grand roque) et generation dediee des captures (`generateLegalCaptures`).
   - Valide par tests unitaires GoogleTest et **Perft** sur la position initiale (profondeurs 1 a 3 : 20, 400 et 8 902 noeuds).
+- **Intelligence Artificielle (`Engine`) :**
+  - Recherche du meilleur coup (`findBestMove`) par approfondissement iteratif (*Iterative Deepening*) et algorithme Min-Max avec elagage **Alpha-Beta** (`alphabeta`), plafonnee a **4 secondes** par coup.
+  - Detection des nœuds terminaux (echec et mat avec preference pour les mats rapides, et pat).
+  - Fonction d'evaluation modulaire (`evaluatePosition`) combinant le bilan materiel en centipions (`evaluateMaterial`), le controle du centre et du centre elargi (`evaluateCenterControl`) et la securite du roi (`evaluateKingSafety`).
 - **Interface Graphique Interactive (`GuiClient`) :**
-  - Rendu 2D du damier 8x8 (`800x800`) avec chargement des sprites PNG des 12 pieces (`assets/pieces/`).
-  - Selection des pieces a la souris avec affichage des coups legaux disponibles (points centres sur les cases cibles).
-  - Menu contextuel interactif de promotion et sous-promotion (Dame, Tour, Fou, Cavalier).
-  - Arbitrage en temps reel dans la barre de titre (trait actif, echec, echec et mat, pat), raccourcis (`Z` ou clic droit pour annuler un coup, `R` pour reinitialiser) et mode `headless` testable via GoogleTest (`test_guiclient.cpp`).
-- **Modules en cours de developpement :**
-  - `Engine` : Algorithme de recherche du meilleur coup (squelette pret).
+  - Menu de configuration au demarrage (et touche `M`) permettant de choisir le mode et les couleurs : **Humain vs Humain**, **Humain (Blancs) vs IA**, **IA (Blancs) vs Humain** ou **IA vs IA**.
+  - Calcul asynchrone des coups de l'IA (`std::async`) sans bloquer le rendu SFML a 60 FPS.
+  - Rendu 2D du damier 8x8 (`800x800`) avec sprites PNG des 12 pieces (`assets/pieces/`), indices des coups legaux et menu contextuel de promotion et sous-promotion.
+  - Arbitrage en temps reel dans la barre de titre (trait actif, reflexion de l'IA, echec, echec et mat, pat), raccourcis (`Z` ou clic droit pour annuler un coup, `R` pour reinitialiser, `1`–`4` pour changer de mode) et mode `headless` testable via GoogleTest (`test_guiclient.cpp`).
+- **Module en cours de developpement :**
   - `Client` : Boucle interactive en console (squelette pret).
 
 ### Structure du Projet
@@ -88,7 +91,7 @@ Moteur de jeu d'echecs developpe en C++20 moderne, reposant sur une representati
 cmake -G "MinGW Makefiles" -B build
 
 # 2. Compiler tout le projet (Coeur, GUI, CLI et Tests)
-cmake --build build
+cmake --build build --parallel
 
 # 3. Lancer l'interface graphique SFML (depuis la racine du projet)
 .\build\chess_gui.exe
@@ -103,11 +106,11 @@ Pour la liste complete des commandes de build et de tests par cible (`-DBUILD_GU
 
 ## English
 
-Chess engine developed in modern C++20, built on a Bitboard representation (`std::bitset<64>`), a modular CMake architecture, an interactive native C++ graphical interface (SFML 2.6.2), and an automated unit test suite powered by GoogleTest.
+Chess engine developed in modern C++20, built on a Bitboard representation (`std::bitset<64>`), a modular CMake architecture, a Min-Max Alpha-Beta artificial intelligence, an interactive native C++ graphical interface (SFML 2.6.2), and an automated unit test suite powered by GoogleTest.
 
 ### Specifications & Technologies
 
-- **Version:** 4.0.0
+- **Version:** 5.0.0
 - **Language:** C++ (Strict C++20 standard)
 - **Build System:** CMake (>= 3.20)
 - **Graphical Interface:** SFML 2.6.2 (automatic static linking via `FetchContent`)
@@ -127,13 +130,16 @@ Chess engine developed in modern C++20, built on a Bitboard representation (`std
   - Full legal move filtering (`generateLegalMoves`) ensuring king safety (pins and check evasions).
   - Complete support for special rules (double pawn push, en passant, 4-piece promotions and underpromotions, kingside/queenside castling) and dedicated tactical capture generation (`generateLegalCaptures`).
   - Verified with GoogleTest unit tests and **Perft** on the starting position (depths 1 to 3: 20, 400, and 8,902 nodes).
+- **Artificial Intelligence (`Engine`):**
+  - Best move search (`findBestMove`) using Iterative Deepening and Min-Max with **Alpha-Beta** pruning (`alphabeta`), capped at **4 seconds** per move.
+  - Terminal node detection (checkmate preferring faster mates, and stalemate).
+  - Modular evaluation function (`evaluatePosition`) combining centipawn material balance (`evaluateMaterial`), core and extended center control (`evaluateCenterControl`), and king safety (`evaluateKingSafety`).
 - **Interactive Graphical Interface (`GuiClient`):**
-  - 2D rendering of the 8x8 board (`800x800`) with PNG sprites for all 12 pieces (`assets/pieces/`).
-  - Mouse piece selection with legal move hints (centered dots on target squares).
-  - Interactive promotion and underpromotion selection menu (Queen, Rook, Bishop, Knight).
-  - Real-time game state status in the window title (active turn, check, checkmate, stalemate), shortcuts (`Z` or right-click to undo a move, `R` to reset), and a `headless` mode tested with GoogleTest (`test_guiclient.cpp`).
-- **Modules in progress:**
-  - `Engine`: Best move search algorithm (skeleton ready).
+  - Startup setup menu (and `M` shortcut) to select game mode and colors: **Human vs Human**, **Human (White) vs AI**, **AI (White) vs Human**, or **AI vs AI**.
+  - Asynchronous AI move computation (`std::async`) keeping the SFML 60 FPS render loop responsive.
+  - 2D rendering of the 8x8 board (`800x800`) with PNG sprites for all 12 pieces (`assets/pieces/`), legal move hints, and an interactive promotion/underpromotion menu.
+  - Real-time game state status in the window title (active turn, AI thinking status, check, checkmate, stalemate), shortcuts (`Z` or right-click to undo, `R` to reset, `1`–`4` to switch modes), and a `headless` mode tested with GoogleTest (`test_guiclient.cpp`).
+- **Module in progress:**
   - `Client`: Interactive console game loop (skeleton ready).
 
 ### Project Structure
@@ -185,7 +191,7 @@ Chess engine developed in modern C++20, built on a Bitboard representation (`std
 cmake -G "MinGW Makefiles" -B build
 
 # 2. Build all targets (Core, GUI, CLI, and Tests)
-cmake --build build
+cmake --build build --parallel
 
 # 3. Launch the SFML graphical interface (from project root)
 .\build\chess_gui.exe

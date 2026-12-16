@@ -52,11 +52,11 @@ TEST_F(GuiClientTest, UnderpromotionFlowPlacesChosenKnight) {
     clickBoard(750, 650); clickBoard(750, 450);
     clickBoard(650, 150); clickBoard(650, 350);
     clickBoard(750, 450); clickBoard(650, 350);
-    clickBoard(650, 50);  clickBoard(550, 250);
+    clickBoard(550, 50);  clickBoard(750, 250);
     clickBoard(650, 350); clickBoard(650, 250);
-    clickBoard(550, 50);  clickBoard(650, 150);
+    clickBoard(450, 150); clickBoard(450, 250);
     clickBoard(650, 250); clickBoard(750, 150);
-    clickBoard(450, 50);  clickBoard(650, 50);
+    clickBoard(350, 150); clickBoard(350, 250);
 
     clickBoard(750, 150);
     clickBoard(650, 50);

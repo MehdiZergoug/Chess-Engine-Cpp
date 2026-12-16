@@ -1,7 +1,7 @@
 cmake_minimum_required(VERSION 3.20)
 
 project(ChessEngine
-    VERSION 3.1.0
+    VERSION 5.0.0
     LANGUAGES CXX
 )
 
@@ -101,6 +101,18 @@ if(BUILD_TESTS)
         Chess::Core
         GTest::gtest_main
     )
+
+    if(BUILD_GUI)
+        target_sources(unit_tests PRIVATE
+            tests/test_guiclient.cpp
+            src/GuiClient.cpp
+        )
+        target_link_libraries(unit_tests PRIVATE
+            sfml-graphics
+            sfml-window
+            sfml-system
+        )
+    endif()
 
     include(GoogleTest)
     gtest_discover_tests(unit_tests)
