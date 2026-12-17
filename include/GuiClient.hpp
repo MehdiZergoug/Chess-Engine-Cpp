@@ -48,6 +48,8 @@ private:
 
     bool loadTextures();
     void startNewGame(GameMode mode);
+    void undoLastTurn();
+    void cycleLogLevel();
     bool isAiTurn() const;
     void updateAiTurn();
     void cancelAiSearch();

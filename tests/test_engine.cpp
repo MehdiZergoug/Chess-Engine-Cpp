@@ -69,3 +69,17 @@ TEST(EngineTest, RespectsFourSecondTimeCap) {
     EXPECT_NE(bestMove.from, Square::no_sqr);
     EXPECT_LE(elapsedMs, 4500);
 }
+
+TEST(EngineTest, RecordsSearchStatsAfterSearch) {
+    Board board;
+    Engine engine;
+    engine.setLogLevel(LogLevel::Off);
+
+    Move bestMove = engine.findBestMove(board, 250);
+    const SearchStats& stats = engine.getLastSearchStats();
+
+    EXPECT_GE(stats.depthCompleted, 1);
+    EXPECT_GT(stats.nodesVisited, 0u);
+    EXPECT_EQ(stats.bestMove.from, bestMove.from);
+    EXPECT_EQ(stats.bestMove.to, bestMove.to);
+}

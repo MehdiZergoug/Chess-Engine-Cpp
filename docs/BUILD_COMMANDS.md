@@ -7,10 +7,15 @@
 cmake -G "MinGW Makefiles" -B build
 ```
 
+- **Configuration en mode Release optimise (recommande pour les performances de l'IA)**
+```powershell
+cmake -G "MinGW Makefiles" -B build -DCMAKE_BUILD_TYPE=Release
+```
+
 - **Reinitialisation complete du dossier build**
 ```powershell
 Remove-Item -Recurse -Force build
-cmake -G "MinGW Makefiles" -B build
+cmake -G "MinGW Makefiles" -B build -DCMAKE_BUILD_TYPE=Release
 ```
 
 - **Purge des fichiers compiles sans retelecharger SFML ni GoogleTest**
@@ -69,7 +74,7 @@ cmake --build build --target unit_tests
 
 - **Compiler et lancer l'interface graphique SFML**
 ```powershell
-cmake --build build --target chess_gui; if ($?) { .\build\chess_gui.exe }
+cmake --build build --target chess_gui --parallel; if ($?) { .\build\chess_gui.exe }
 ```
 
 - **Lancer l'application console (CLI)**
@@ -79,7 +84,7 @@ cmake --build build --target chess_gui; if ($?) { .\build\chess_gui.exe }
 
 - **Compiler et lancer l'application console (CLI)**
 ```powershell
-cmake --build build --target chess_engine; if ($?) { .\build\chess_engine.exe }
+cmake --build build --target chess_engine --parallel; if ($?) { .\build\chess_engine.exe }
 ```
 
 ## Tests Unitaires (CTest & GoogleTest)
@@ -94,12 +99,12 @@ ctest --test-dir build --output-on-failure
 ctest --test-dir build -V
 ```
 
-- **Lancer les tests d'une seule suite (ex. `GuiClientTest`, `MoveGeneratorTest` ou `BoardTest`)**
+- **Lancer les tests d'une seule suite (ex. `GuiClientTest`, `EngineTest`, `MoveGeneratorTest` ou `BoardTest`)**
 ```powershell
-ctest --test-dir build -R GuiClientTest --output-on-failure
+ctest --test-dir build -R EngineTest --output-on-failure
 ```
 
 - **Compiler et lancer toute la suite de tests**
 ```powershell
-cmake --build build --target unit_tests; if ($?) { ctest --test-dir build --output-on-failure }
+cmake --build build --target unit_tests --parallel; if ($?) { ctest --test-dir build --output-on-failure }
 ```

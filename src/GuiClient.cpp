@@ -5,13 +5,47 @@
 #include <iostream>
 #include <string>
 
-GuiClient::GuiClient(bool headless)
-{
+namespace {
+    void drawCenteredSprite(sf::RenderWindow& window, const sf::Texture& texture,
+                            float boxX, float boxY, float boxW, float boxH, float fillRatio) {
+        sf::Vector2u size = texture.getSize();
+        if (size.x == 0 || size.y == 0) {
+            return;
+        }
+
+        sf::Sprite sprite(texture);
+        float scale = (std::min(boxW, boxH) * fillRatio) / static_cast<float>(std::max(size.x, size.y));
+        sprite.setScale(scale, scale);
+        sprite.setPosition(
+            boxX + (boxW - size.x * scale) / 2.0f,
+            boxY + (boxH - size.y * scale) / 2.0f
+        );
+        window.draw(sprite);
+    }
+
+    const char* logLevelLabel(LogLevel level) {
+        switch (level) {
+            case LogLevel::Off:      return "OFF";
+            case LogLevel::Summary:  return "RESUME";
+            case LogLevel::Detailed: return "DETAILLE";
+        }
+        return "OFF";
+    }
+}
+
+GuiClient::GuiClient(bool headless) {
     if (headless) {
         m_gameMode = GameMode::HumanVsHuman;
         m_inSetupMenu = false;
+        m_engine.setLogLevel(LogLevel::Off);
     } else {
-        m_window.create(sf::VideoMode(TILE_SIZE * BOARD_SIZE, TILE_SIZE * BOARD_SIZE), "Chess Engine", sf::Style::Titlebar | sf::Style::Close);
+        m_engine.setLogLevel(LogLevel::Detailed);
+
+        m_window.create(
+            sf::VideoMode(TILE_SIZE * BOARD_SIZE, TILE_SIZE * BOARD_SIZE),
+            "Chess Engine",
+            sf::Style::Titlebar | sf::Style::Close
+        );
         m_window.setFramerateLimit(60);
 
         if (!loadTextures()) {
@@ -35,13 +69,15 @@ void GuiClient::run() {
 }
 
 void GuiClient::cancelAiSearch() {
-    if (m_aiThinking) {
-        m_engine.stopSearch();
-        if (m_aiFuture.valid()) {
-            m_aiFuture.wait();
-        }
-        m_aiThinking = false;
+    if (!m_aiThinking) {
+        return;
     }
+
+    m_engine.stopSearch();
+    if (m_aiFuture.valid()) {
+        m_aiFuture.wait();
+    }
+    m_aiThinking = false;
 }
 
 void GuiClient::startNewGame(GameMode mode) {
@@ -52,6 +88,33 @@ void GuiClient::startNewGame(GameMode mode) {
     m_pendingPromotion.reset();
     m_inSetupMenu = false;
     updateGameState();
+}
+
+void GuiClient::undoLastTurn() {
+    if (m_aiThinking) {
+        return;
+    }
+
+    m_board.unmakeMove();
+    bool isHumanVsAi = (m_gameMode == GameMode::HumanWhiteVsAi || m_gameMode == GameMode::HumanBlackVsAi);
+    if (isHumanVsAi && isAiTurn()) {
+        m_board.unmakeMove();
+    }
+
+    m_selectedSquare.reset();
+    updateGameState();
+}
+
+void GuiClient::cycleLogLevel() {
+    LogLevel next = LogLevel::Detailed;
+    switch (m_engine.getLogLevel()) {
+        case LogLevel::Detailed: next = LogLevel::Summary;  break;
+        case LogLevel::Summary:  next = LogLevel::Off;      break;
+        case LogLevel::Off:      next = LogLevel::Detailed; break;
+    }
+
+    m_engine.setLogLevel(next);
+    std::cout << "[GuiClient] Logs IA : " << logLevelLabel(next) << '\n';
 }
 
 bool GuiClient::isAiTurn() const {
@@ -155,39 +218,49 @@ void GuiClient::handleEvents() {
             } else if (event.mouseButton.button == sf::Mouse::Right) {
                 if (m_pendingPromotion) {
                     m_pendingPromotion.reset();
-                } else if (!m_aiThinking) {
-                    m_board.unmakeMove();
-                    if ((m_gameMode == GameMode::HumanWhiteVsAi || m_gameMode == GameMode::HumanBlackVsAi) && isAiTurn()) {
-                        m_board.unmakeMove();
-                    }
-                    m_selectedSquare.reset();
-                    updateGameState();
+                } else {
+                    undoLastTurn();
                 }
             }
         } else if (event.type == sf::Event::KeyPressed) {
-            if (event.key.code == sf::Keyboard::M) {
-                cancelAiSearch();
-                m_inSetupMenu = !m_inSetupMenu;
-                updateGameState();
-            } else if (event.key.code == sf::Keyboard::Num1) {
-                startNewGame(GameMode::HumanVsHuman);
-            } else if (event.key.code == sf::Keyboard::Num2) {
-                startNewGame(GameMode::HumanWhiteVsAi);
-            } else if (event.key.code == sf::Keyboard::Num3) {
-                startNewGame(GameMode::HumanBlackVsAi);
-            } else if (event.key.code == sf::Keyboard::Num4) {
-                startNewGame(GameMode::AiVsAi);
-            } else if (event.key.code == sf::Keyboard::Escape && m_pendingPromotion) {
-                m_pendingPromotion.reset();
-            } else if (event.key.code == sf::Keyboard::Z && !m_pendingPromotion && !m_inSetupMenu && !m_aiThinking) {
-                m_board.unmakeMove();
-                if ((m_gameMode == GameMode::HumanWhiteVsAi || m_gameMode == GameMode::HumanBlackVsAi) && isAiTurn()) {
-                    m_board.unmakeMove();
-                }
-                m_selectedSquare.reset();
-                updateGameState();
-            } else if (event.key.code == sf::Keyboard::R && !m_inSetupMenu) {
-                startNewGame(m_gameMode);
+            switch (event.key.code) {
+                case sf::Keyboard::M:
+                    cancelAiSearch();
+                    m_inSetupMenu = !m_inSetupMenu;
+                    updateGameState();
+                    break;
+                case sf::Keyboard::L:
+                    cycleLogLevel();
+                    break;
+                case sf::Keyboard::Num1:
+                    startNewGame(GameMode::HumanVsHuman);
+                    break;
+                case sf::Keyboard::Num2:
+                    startNewGame(GameMode::HumanWhiteVsAi);
+                    break;
+                case sf::Keyboard::Num3:
+                    startNewGame(GameMode::HumanBlackVsAi);
+                    break;
+                case sf::Keyboard::Num4:
+                    startNewGame(GameMode::AiVsAi);
+                    break;
+                case sf::Keyboard::Escape:
+                    if (m_pendingPromotion) {
+                        m_pendingPromotion.reset();
+                    }
+                    break;
+                case sf::Keyboard::Z:
+                    if (!m_pendingPromotion && !m_inSetupMenu) {
+                        undoLastTurn();
+                    }
+                    break;
+                case sf::Keyboard::R:
+                    if (!m_inSetupMenu) {
+                        startNewGame(m_gameMode);
+                    }
+                    break;
+                default:
+                    break;
             }
         }
     }
@@ -308,6 +381,11 @@ void GuiClient::executePromotion(Piece chosenPiece) {
 void GuiClient::updateGameState() {
     m_legalMoves = m_generator.generateLegalMoves(m_board);
     Color turn = m_board.getSideToMove();
+    m_gameOver = m_legalMoves.empty();
+
+    if (!m_window.isOpen()) {
+        return;
+    }
 
     std::string modeLabel;
     switch (m_gameMode) {
@@ -324,8 +402,7 @@ void GuiClient::updateGameState() {
         return;
     }
 
-    if (m_legalMoves.empty()) {
-        m_gameOver = true;
+    if (m_gameOver) {
         if (m_board.isInCheck(turn)) {
             std::string winner = (turn == Color::white) ? "Noirs" : "Blancs";
             m_window.setTitle("Chess Engine - Echec et Mat ! Victoire des " + winner + configTag);
@@ -335,13 +412,16 @@ void GuiClient::updateGameState() {
         return;
     }
 
-    m_gameOver = false;
-    std::string title = (turn == Color::white) ? "Chess Engine - Trait aux Blancs" : "Chess Engine - Trait aux Noirs";
+    std::string title = (turn == Color::white)
+        ? "Chess Engine - Trait aux Blancs"
+        : "Chess Engine - Trait aux Noirs";
+
     if (m_aiThinking) {
         title += " (IA reflechit...)";
     } else if (m_board.isInCheck(turn)) {
         title += " [ECHEC]";
     }
+
     m_window.setTitle(title + configTag);
 }
 
@@ -404,12 +484,12 @@ void GuiClient::drawMoveHints() {
 }
 
 void GuiClient::drawPieces() {
-    constexpr float scaleRatio = 0.98f;
+    constexpr float pieceFillRatio = 0.98f;
+    const float tile = static_cast<float>(TILE_SIZE);
 
     for (int i = 0; i < 64; ++i) {
         Square sq = static_cast<Square>(i);
         Piece piece = m_board.pieceAt(sq);
-
         if (piece == Piece::empty_sqr) {
             continue;
         }
@@ -419,23 +499,8 @@ void GuiClient::drawPieces() {
             continue;
         }
 
-        const sf::Texture& tex = it->second;
-        sf::Vector2u size = tex.getSize();
-        if (size.x == 0 || size.y == 0) {
-            continue;
-        }
-
-        sf::Sprite sprite(tex);
-        float scaleX = (TILE_SIZE * scaleRatio) / static_cast<float>(size.x);
-        float scaleY = (TILE_SIZE * scaleRatio) / static_cast<float>(size.y);
-        sprite.setScale(scaleX, scaleY);
-
         sf::Vector2f pos = squareToScreen(sq);
-        float offsetX = (TILE_SIZE - size.x * scaleX) / 2.0f;
-        float offsetY = (TILE_SIZE - size.y * scaleY) / 2.0f;
-        sprite.setPosition(pos.x + offsetX, pos.y + offsetY);
-
-        m_window.draw(sprite);
+        drawCenteredSprite(m_window, it->second, pos.x, pos.y, tile, tile, pieceFillRatio);
     }
 }
 
@@ -453,45 +518,27 @@ void GuiClient::drawPromotionMenu() {
         isWhite ? Piece::w_knight : Piece::b_knight
     };
 
-    const float menuX = 2.0f * TILE_SIZE;
-    const float menuY = 3.5f * TILE_SIZE;
+    const float tile = static_cast<float>(TILE_SIZE);
+    const float menuX = 2.0f * tile;
+    const float menuY = 3.5f * tile;
     sf::Vector2i mouse = sf::Mouse::getPosition(m_window);
 
     for (int i = 0; i < 4; ++i) {
-        float x = menuX + i * TILE_SIZE;
-        float y = menuY;
+        float x = menuX + i * tile;
+        bool hovered = (mouse.x >= x && mouse.x < x + tile &&
+                        mouse.y >= menuY && mouse.y < menuY + tile);
 
-        bool hovered = (mouse.x >= x && mouse.x < x + TILE_SIZE &&
-                        mouse.y >= y && mouse.y < y + TILE_SIZE);
-
-        sf::RectangleShape slot(sf::Vector2f(static_cast<float>(TILE_SIZE), static_cast<float>(TILE_SIZE)));
-        slot.setPosition(x, y);
+        sf::RectangleShape slot(sf::Vector2f(tile, tile));
+        slot.setPosition(x, menuY);
         slot.setFillColor(hovered ? sf::Color(246, 246, 105) : sf::Color(240, 217, 181));
         slot.setOutlineThickness(2.0f);
         slot.setOutlineColor(sf::Color(50, 50, 50));
         m_window.draw(slot);
 
         auto it = m_textures.find(choices[i]);
-        if (it == m_textures.end()) {
-            continue;
+        if (it != m_textures.end()) {
+            drawCenteredSprite(m_window, it->second, x, menuY, tile, tile, 0.90f);
         }
-
-        const sf::Texture& tex = it->second;
-        sf::Vector2u size = tex.getSize();
-        if (size.x == 0 || size.y == 0) {
-            continue;
-        }
-
-        sf::Sprite sprite(tex);
-        float scaleX = (TILE_SIZE * 0.90f) / static_cast<float>(size.x);
-        float scaleY = (TILE_SIZE * 0.90f) / static_cast<float>(size.y);
-        sprite.setScale(scaleX, scaleY);
-        sprite.setPosition(
-            x + (TILE_SIZE - size.x * scaleX) / 2.0f,
-            y + (TILE_SIZE - size.y * scaleY) / 2.0f
-        );
-
-        m_window.draw(sprite);
     }
 }
 
@@ -501,10 +548,11 @@ void GuiClient::drawSetupMenu() {
     backdrop.setFillColor(sf::Color(0, 0, 0, 175));
     m_window.draw(backdrop);
 
-    const float startX = 1.5f * TILE_SIZE;
-    const float slotW = 1.1f * TILE_SIZE;
-    const float gap = 0.2f * TILE_SIZE;
-    const float modeY = 3.0f * TILE_SIZE;
+    const float tile = static_cast<float>(TILE_SIZE);
+    const float startX = 1.5f * tile;
+    const float slotW = 1.1f * tile;
+    const float gap = 0.2f * tile;
+    const float modeY = 3.0f * tile;
 
     constexpr std::array<GameMode, 4> modes = {
         GameMode::HumanVsHuman,
@@ -525,37 +573,29 @@ void GuiClient::drawSetupMenu() {
     for (int i = 0; i < 4; ++i) {
         float x = startX + i * (slotW + gap);
         bool selected = (m_gameMode == modes[i]);
-        bool hovered = (mouse.x >= x && mouse.x <= x + slotW && mouse.y >= modeY && mouse.y <= modeY + TILE_SIZE);
+        bool hovered = (mouse.x >= x && mouse.x <= x + slotW &&
+                        mouse.y >= modeY && mouse.y <= modeY + tile);
 
-        sf::RectangleShape box(sf::Vector2f(slotW, static_cast<float>(TILE_SIZE)));
+        sf::RectangleShape box(sf::Vector2f(slotW, tile));
         box.setPosition(x, modeY);
-        box.setFillColor(selected ? sf::Color(246, 246, 105) : (hovered ? sf::Color(225, 200, 165) : sf::Color(181, 136, 99)));
+        box.setFillColor(selected ? sf::Color(246, 246, 105)
+                                  : (hovered ? sf::Color(225, 200, 165) : sf::Color(181, 136, 99)));
         box.setOutlineThickness(selected ? 4.0f : 2.0f);
         box.setOutlineColor(selected ? sf::Color(40, 160, 60) : sf::Color(40, 40, 40));
         m_window.draw(box);
 
         auto it = m_textures.find(modeIcons[i]);
         if (it != m_textures.end()) {
-            const sf::Texture& tex = it->second;
-            sf::Vector2u size = tex.getSize();
-            if (size.x > 0 && size.y > 0) {
-                sf::Sprite sprite(tex);
-                float scale = (TILE_SIZE * 0.75f) / static_cast<float>(std::max(size.x, size.y));
-                sprite.setScale(scale, scale);
-                sprite.setPosition(
-                    x + (slotW - size.x * scale) / 2.0f,
-                    modeY + (TILE_SIZE - size.y * scale) / 2.0f
-                );
-                m_window.draw(sprite);
-            }
+            drawCenteredSprite(m_window, it->second, x, modeY, slotW, tile, 0.75f);
         }
     }
 
-    const float playX = 2.5f * TILE_SIZE;
-    const float playY = 4.8f * TILE_SIZE;
-    const float playW = 3.0f * TILE_SIZE;
-    const float playH = 0.8f * TILE_SIZE;
-    bool playHovered = (mouse.x >= playX && mouse.x <= playX + playW && mouse.y >= playY && mouse.y <= playY + playH);
+    const float playX = 2.5f * tile;
+    const float playY = 4.8f * tile;
+    const float playW = 3.0f * tile;
+    const float playH = 0.8f * tile;
+    bool playHovered = (mouse.x >= playX && mouse.x <= playX + playW &&
+                        mouse.y >= playY && mouse.y <= playY + playH);
 
     sf::RectangleShape playBtn(sf::Vector2f(playW, playH));
     playBtn.setPosition(playX, playY);
