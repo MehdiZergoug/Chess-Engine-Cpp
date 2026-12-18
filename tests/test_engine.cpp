@@ -70,16 +70,34 @@ TEST(EngineTest, RespectsFourSecondTimeCap) {
     EXPECT_LE(elapsedMs, 4500);
 }
 
-TEST(EngineTest, RecordsSearchStatsAfterSearch) {
+TEST(EngineTest, RecordsSearchStatsAndTranspositionHits) {
     Board board;
     Engine engine;
     engine.setLogLevel(LogLevel::Off);
 
-    Move bestMove = engine.findBestMove(board, 250);
+    Move bestMove = engine.findBestMove(board, 400);
     const SearchStats& stats = engine.getLastSearchStats();
 
     EXPECT_GE(stats.depthCompleted, 1);
     EXPECT_GT(stats.nodesVisited, 0u);
+    EXPECT_GT(stats.ttHits, 0u);
     EXPECT_EQ(stats.bestMove.from, bestMove.from);
     EXPECT_EQ(stats.bestMove.to, bestMove.to);
+}
+
+TEST(EngineTest, HistoryRecordingKeepsSearchValid) {
+    Board board;
+    Engine engine;
+    engine.setLogLevel(LogLevel::Off);
+    engine.clearHistory();
+    engine.recordPosition(board);
+
+    board.makeMove(Move{ Square::g1, Square::f3, Piece::w_knight, Piece::empty_sqr, Piece::empty_sqr, MoveFlag::quiet });
+    engine.recordPosition(board);
+    board.makeMove(Move{ Square::g8, Square::f6, Piece::b_knight, Piece::empty_sqr, Piece::empty_sqr, MoveFlag::quiet });
+    engine.recordPosition(board);
+
+    Move bestMove = engine.findBestMove(board, 300);
+    EXPECT_NE(bestMove.from, Square::no_sqr);
+    EXPECT_NE(bestMove.to, Square::no_sqr);
 }

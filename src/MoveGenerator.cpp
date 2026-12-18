@@ -3,56 +3,79 @@
 #include <cmath>
 #include <cstdint>
 
-std::vector<Move> MoveGenerator::generateLegalMoves(Board& board) const {
-    std::vector<Move> pseudoMoves = generatePseudoLegalMoves(board);
-    std::vector<Move> legalMoves;
-    legalMoves.reserve(pseudoMoves.size());
+#include "MoveGenerator.hpp"
+#include <bit>
+#include <cmath>
+#include <cstdint>
+
+void MoveGenerator::generateLegalMoves(Board& board, std::vector<Move>& outMoves) const {
+    outMoves.clear();
+    std::vector<Move> pseudoMoves;
+    pseudoMoves.reserve(64);
+    generatePseudoLegalMoves(board, pseudoMoves);
 
     Color currentSide = board.getSideToMove();
-
     for (const Move& move : pseudoMoves) {
         board.makeMove(move);
-
         if (!board.isInCheck(currentSide)) {
-            legalMoves.push_back(move);
+            outMoves.push_back(move);
         }
-
         board.unmakeMove();
     }
+}
 
+std::vector<Move> MoveGenerator::generateLegalMoves(Board& board) const {
+    std::vector<Move> legalMoves;
+    legalMoves.reserve(64);
+    generateLegalMoves(board, legalMoves);
     return legalMoves;
+}
+
+void MoveGenerator::generatePseudoLegalMoves(const Board& board, std::vector<Move>& outMoves) const {
+    outMoves.clear();
+    generatePawnMoves(board, outMoves);
+    generateKnightMoves(board, outMoves);
+    generateBishopMoves(board, outMoves);
+    generateRookMoves(board, outMoves);
+    generateQueenMoves(board, outMoves);
+    generateKingMoves(board, outMoves);
+    generateCastlingMoves(board, outMoves);
 }
 
 std::vector<Move> MoveGenerator::generatePseudoLegalMoves(const Board& board) const {
     std::vector<Move> moves;
     moves.reserve(64);
-
-    generatePawnMoves(board, moves);
-    generateKnightMoves(board, moves);
-    generateBishopMoves(board, moves);
-    generateRookMoves(board, moves);
-    generateQueenMoves(board, moves);
-    generateKingMoves(board, moves);
-    generateCastlingMoves(board, moves);
-
+    generatePseudoLegalMoves(board, moves);
     return moves;
 }
 
-std::vector<Move> MoveGenerator::generateLegalCaptures(Board& board) const {
-    std::vector<Move> allLegal = generateLegalMoves(board);
-    std::vector<Move> captures;
-    captures.reserve(allLegal.size() / 2);
+void MoveGenerator::generateLegalCaptures(Board& board, std::vector<Move>& outMoves) const {
+    outMoves.clear();
+    std::vector<Move> pseudoMoves;
+    pseudoMoves.reserve(64);
+    generatePseudoLegalMoves(board, pseudoMoves);
 
-    for (const Move& move : allLegal) {
-        bool isTactical = (move.flag == MoveFlag::capture) ||
-                          (move.flag == MoveFlag::en_passant) ||
-                          (move.flag == MoveFlag::promotion);
-
-        if (isTactical) {
-            captures.push_back(move);
+    Color currentSide = board.getSideToMove();
+    for (const Move& move : pseudoMoves) {
+        bool isTactical = (move.flag == MoveFlag::capture)
+                       || (move.flag == MoveFlag::en_passant)
+                       || (move.flag == MoveFlag::promotion);
+        if (!isTactical) {
+            continue;
         }
-    }
 
+        board.makeMove(move);
+        if (!board.isInCheck(currentSide)) {
+            outMoves.push_back(move);
+        }
+        board.unmakeMove();
+    }
+}
+
+std::vector<Move> MoveGenerator::generateLegalCaptures(Board& board) const {
+    std::vector<Move> captures;
+    captures.reserve(32);
+    generateLegalCaptures(board, captures);
     return captures;
 }
 

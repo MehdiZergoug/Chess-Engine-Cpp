@@ -53,6 +53,8 @@ GuiClient::GuiClient(bool headless) {
         }
     }
 
+    m_engine.clearHistory();
+    m_engine.recordPosition(m_board);
     updateGameState();
 }
 
@@ -87,6 +89,10 @@ void GuiClient::startNewGame(GameMode mode) {
     m_selectedSquare.reset();
     m_pendingPromotion.reset();
     m_inSetupMenu = false;
+
+    m_engine.clearHistory();
+    m_engine.clearTranspositionTable();
+    m_engine.recordPosition(m_board);
     updateGameState();
 }
 
@@ -101,6 +107,8 @@ void GuiClient::undoLastTurn() {
         m_board.unmakeMove();
     }
 
+    m_engine.clearHistory();
+    m_engine.recordPosition(m_board);
     m_selectedSquare.reset();
     updateGameState();
 }
@@ -155,6 +163,7 @@ void GuiClient::updateAiTurn() {
 
         if (aiMove.from != Square::no_sqr && aiMove.to != Square::no_sqr) {
             m_board.makeMove(aiMove);
+            m_engine.recordPosition(m_board);
             m_selectedSquare.reset();
             updateGameState();
         }
@@ -316,6 +325,7 @@ void GuiClient::handleMouseClick(int mouseX, int mouseY) {
                 }
 
                 m_board.makeMove(move);
+                m_engine.recordPosition(m_board);
                 m_selectedSquare.reset();
                 updateGameState();
                 return;
@@ -369,6 +379,7 @@ void GuiClient::executePromotion(Piece chosenPiece) {
             move.flag == MoveFlag::promotion &&
             move.promotedPiece == chosenPiece) {
             m_board.makeMove(move);
+            m_engine.recordPosition(m_board);
             break;
         }
     }

@@ -455,6 +455,31 @@ void Board::unmakeMove() {
     }
 }
 
+void Board::makeNullMove() {
+    UndoState undo{};
+    undo.previousCastlingPermissions = castlingPermissions;
+    undo.previousEnPassantSquare = enPassantSquare;
+    undo.previousHalfMoveClock = halfMoveClock;
+    history.push_back(undo);
+
+    enPassantSquare = Square::no_sqr;
+    sideToMove = (sideToMove == Color::white) ? Color::black : Color::white;
+}
+
+void Board::unmakeNullMove() {
+    if (history.empty()) {
+        return;
+    }
+
+    const UndoState undo = history.back();
+    history.pop_back();
+
+    sideToMove = (sideToMove == Color::white) ? Color::black : Color::white;
+    castlingPermissions = undo.previousCastlingPermissions;
+    enPassantSquare = undo.previousEnPassantSquare;
+    halfMoveClock = undo.previousHalfMoveClock;
+}
+
 bool Board::isMoveValid(const Move& move) const {
     (void)move;
     return true;

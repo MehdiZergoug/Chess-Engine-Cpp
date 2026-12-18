@@ -49,6 +49,8 @@ public:
 
     void makeMove(const Move& move);
     void unmakeMove();
+    void makeNullMove();
+    void unmakeNullMove();
     bool isMoveValid(const Move& move) const;
 
     void print() const;
