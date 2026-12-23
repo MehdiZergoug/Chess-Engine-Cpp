@@ -40,11 +40,12 @@ public:
     void clearTranspositionTable();
     void recordPosition(const Board& board);
 
-    Move findBestMove(Board& board, int timeLimitMs = MAX_SEARCH_TIME_MS, int maxDepth = MAX_PLY - 1);
+    Move findBestMove(Board& board, int timeLimitMs = DEFAULT_SEARCH_TIME_MS, int maxDepth = MAX_PLY - 1);
     void stopSearch();
 
 private:
-    static constexpr int MAX_SEARCH_TIME_MS = 4000;
+    static constexpr int DEFAULT_SEARCH_TIME_MS = 4000;
+    static constexpr int MAX_SEARCH_TIME_MS = 3600000; // 1 heure (plafond de securite)
     static constexpr int MAX_PLY = 64;
     static constexpr size_t TT_SIZE = 1ULL << 20; // 1 048 576 entrees (~24 Mo)
 
@@ -66,7 +67,7 @@ private:
     MoveGenerator m_generator;
 
     std::chrono::steady_clock::time_point m_startTime;
-    int m_timeLimitMs{ MAX_SEARCH_TIME_MS };
+    int m_timeLimitMs{ DEFAULT_SEARCH_TIME_MS };
     std::atomic<bool> m_timeUp{ false };
 
     uint64_t m_nodesVisited{ 0 };

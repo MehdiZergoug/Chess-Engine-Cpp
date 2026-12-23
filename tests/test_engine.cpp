@@ -56,18 +56,18 @@ TEST(EngineTest, ReturnsEmptyMoveWhenNoLegalMoves) {
     EXPECT_EQ(bestMove.to, Square::no_sqr);
 }
 
-TEST(EngineTest, RespectsFourSecondTimeCap) {
+TEST(EngineTest, RespectsProvidedTimeLimit) {
     Board board;
     Engine engine;
 
     auto start = std::chrono::steady_clock::now();
-    Move bestMove = engine.findBestMove(board, 10000);
+    Move bestMove = engine.findBestMove(board, 300);
     auto elapsedMs = std::chrono::duration_cast<std::chrono::milliseconds>(
         std::chrono::steady_clock::now() - start
     ).count();
 
     EXPECT_NE(bestMove.from, Square::no_sqr);
-    EXPECT_LE(elapsedMs, 4500);
+    EXPECT_LE(elapsedMs, 800);
 }
 
 TEST(EngineTest, RecordsSearchStatsAndTranspositionHits) {

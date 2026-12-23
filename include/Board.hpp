@@ -3,6 +3,7 @@
 #include <array>
 #include <bitset>
 #include <cstdint>
+#include <string>
 #include <vector>
 #include "Types.hpp"
 
@@ -32,6 +33,8 @@ private:
 
 public:
     Board();
+
+    bool loadFromFEN(const std::string& fen);
 
     BitBoard getWhitePieces() const;
     BitBoard getBlackPieces() const;

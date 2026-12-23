@@ -1,6 +1,7 @@
 #include "Board.hpp"
 #include <bit>
 #include <iostream>
+#include <sstream>
 
 Board::Board() {
     pieceBitboards[Piece::w_pawn]    = BitBoard{ 0x000000000000FF00ULL };
@@ -18,6 +19,127 @@ Board::Board() {
     pieceBitboards[Piece::b_king]    = BitBoard{ (1ULL << Square::e8) };
 
     pieceBitboards[Piece::empty_sqr] = BitBoard{ 0x0000FFFFFFFF0000ULL };
+}
+
+bool Board::loadFromFEN(const std::string& fen) {
+    std::istringstream iss(fen);
+    std::string placement, activeColor, castling, enPassant;
+
+    if (!(iss >> placement >> activeColor >> castling >> enPassant)) {
+        return false;
+    }
+
+    std::array<BitBoard, 13> newBitboards{};
+    int rank = 7;
+    int file = 0;
+
+    for (char c : placement) {
+        if (c == '/') {
+            if (file != 8 || rank == 0) {
+                return false;
+            }
+            --rank;
+            file = 0;
+            continue;
+        }
+
+        if (c >= '1' && c <= '8') {
+            file += (c - '0');
+            if (file > 8) {
+                return false;
+            }
+            continue;
+        }
+
+        if (file >= 8) {
+            return false;
+        }
+
+        Piece piece = Piece::empty_sqr;
+        switch (c) {
+            case 'P': piece = Piece::w_pawn;   break;
+            case 'N': piece = Piece::w_knight; break;
+            case 'B': piece = Piece::w_bishop; break;
+            case 'R': piece = Piece::w_rook;   break;
+            case 'Q': piece = Piece::w_queen;  break;
+            case 'K': piece = Piece::w_king;   break;
+            case 'p': piece = Piece::b_pawn;   break;
+            case 'n': piece = Piece::b_knight; break;
+            case 'b': piece = Piece::b_bishop; break;
+            case 'r': piece = Piece::b_rook;   break;
+            case 'q': piece = Piece::b_queen;  break;
+            case 'k': piece = Piece::b_king;   break;
+            default:  return false;
+        }
+
+        newBitboards[piece].set(rank * 8 + file);
+        ++file;
+    }
+
+    if (rank != 0 || file != 8) {
+        return false;
+    }
+
+    Color newSide = Color::white;
+    if (activeColor == "w") {
+        newSide = Color::white;
+    } else if (activeColor == "b") {
+        newSide = Color::black;
+    } else {
+        return false;
+    }
+
+    std::bitset<4> newCastling{ 0 };
+    if (castling != "-") {
+        for (char c : castling) {
+            switch (c) {
+                case 'K': newCastling.set(CastlingRight::w_kingside);  break;
+                case 'Q': newCastling.set(CastlingRight::w_queenside); break;
+                case 'k': newCastling.set(CastlingRight::b_kingside);  break;
+                case 'q': newCastling.set(CastlingRight::b_queenside); break;
+                default:  return false;
+            }
+        }
+    }
+
+    Square newEnPassant = Square::no_sqr;
+    if (enPassant != "-") {
+        if (enPassant.size() != 2 ||
+            enPassant[0] < 'a' || enPassant[0] > 'h' ||
+            enPassant[1] < '1' || enPassant[1] > '8') {
+            return false;
+        }
+        int epFile = enPassant[0] - 'a';
+        int epRank = enPassant[1] - '1';
+        newEnPassant = static_cast<Square>(epRank * 8 + epFile);
+    }
+
+    int newHalfMove = 0;
+    int newFullMove = 1;
+    if (iss >> newHalfMove) {
+        if (newHalfMove < 0) {
+            return false;
+        }
+        if (iss >> newFullMove && newFullMove < 1) {
+            return false;
+        }
+    }
+
+    BitBoard occupied{};
+    for (int p = Piece::w_pawn; p <= Piece::b_king; ++p) {
+        occupied |= newBitboards[p];
+    }
+    newBitboards[Piece::empty_sqr] = ~occupied;
+
+    pieceBitboards      = newBitboards;
+    sideToMove          = newSide;
+    castlingPermissions = newCastling;
+    enPassantSquare     = newEnPassant;
+    halfMoveClock       = newHalfMove;
+    fullMoveNumber      = newFullMove;
+    history.clear();
+
+    return true;
 }
 
 BitBoard Board::getWhitePieces() const {

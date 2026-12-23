@@ -1,4 +1,4 @@
-# ChessEngine (v6.0.0)
+# ChessEngine (v8.0.0)
 
 [Francais](#francais) | [English](#english)
 
@@ -6,54 +6,37 @@
 
 ## Francais
 
-Moteur de jeu d'echecs developpe en C++20 moderne, reposant sur une representation par Bitboards (`std::bitset<64>`), une architecture modulaire CMake, une intelligence artificielle Alpha-Beta avec tri des coups et Quiescence Search, une interface graphique interactive en C++ natif (SFML 2.6.2) et une suite de tests unitaires automatises avec GoogleTest.
+Moteur de jeu d'echecs developpe en C++20 moderne, reposant sur une representation par Bitboards (`std::bitset<64>`), une architecture CMake modulaire et strictement isolee, un moteur de recherche avance (Alpha-Beta, Table de Transposition Zobrist, *Null Move Pruning*, *PVS/LMR*, *Quiescence Search*), un **module UCI complet** compatible avec CuteChess / Arena, une interface graphique interactive en C++ natif (SFML 2.6.2) et une suite de **26 tests unitaires** automatises avec GoogleTest.
 
 ### Specifications & Technologies
 
-- **Version :** 6.0.0
+- **Version :** 8.0.0
 - **Langage :** C++ (Standard C++20 strict)
 - **Systeme de Build :** CMake (>= 3.20)
+- **Protocole UCI :** Module statique isole `Chess::Uci` & binaire `chess_uci.exe` (aucune dependance externe)
 - **Interface Graphique :** SFML 2.6.2 (liaison statique automatique via `FetchContent`)
-- **Tests Unitaires :** GoogleTest (v1.15.2 via `FetchContent`) & CTest (21 tests)
-- **Architecture :** Separation stricte entre le coeur metier (`Chess::Core`), l'interface graphique (`GuiClient`), l'interface console (`Client`) et les tests (`unit_tests`)
+- **Tests Unitaires :** GoogleTest (v1.15.2 via `FetchContent`) & CTest (26 tests)
+- **Architecture :** Separation stricte entre le coeur metier (`Chess::Core`), le protocole UCI (`Chess::Uci`), l'interface graphique (`GuiClient`), l'interface console (`Client`) et les tests (`unit_tests`)
 
-### Nouveautes de la Version 6.0.0
+### Nouveautes de la Version 8.0.0
 
-- **Recherche & Elagage avances (`Engine`) :**
-  - Approfondissement iteratif (*Iterative Deepening*) couple a l'elagage **Alpha-Beta** plafonne a **4 secondes** par coup.
-  - Tri des coups (*Move Ordering*) : coup PV de l'iteration precedente, promotions, captures **MVV-LVA** et *Killer Moves*.
-  - **Quiescence Search** sur les captures legales (`generateLegalCaptures`) pour eliminer l'effet d'horizon.
-- **Evaluation positionnelle (*Tapered Evaluation*) :**
-  - Interpolation progressive entre milieu de partie et finale selon la phase de jeu.
-  - Tables de position par piece (*Piece-Square Tables* — PST) incluant deux tables distinctes pour le Roi (milieu de partie vs finale).
-  - Structure de pions (penalites pour pions doubles et isoles, bonus croissant pour pions passes).
-  - Bonus de paire de fous, tours sur colonnes ouvertes/semi-ouvertes, controle du centre et securite du roi (bouclier de pions et pression adverse).
-- **Telemetrie & Logs IA en temps reel :**
-  - Structure `SearchStats` (`getLastSearchStats()`) exposant la profondeur atteinte, le score, le nombre de noeuds (totaux et *Quiescence*), le taux de coupures Alpha-Beta, le temps ecoule et les `NPS`.
-  - Trois niveaux de logs configurables (`LogLevel::Off`, `Summary`, `Detailed`) commutables en jeu via la touche **`L`**.
-- **Performances & Qualite :**
-  - ~450k–530k NPS en mode `Release` (profondeur 6–7 reguliere en 4 s), taux de coupures Alpha-Beta autour de 47–57 %.
-  - Refactorisation de `Engine` et `GuiClient` (lisibilite accrue, facteurs communs extraits) et ajout d'un test unitaire pour `SearchStats` (21/21 tests valides).
-
-### Etat Actuel du Projet
-
-- **Types & Structures (`Types.hpp`) :** Representation des pieces, couleurs, cases (`a1`–`h8`), droits de roque, coups (`Move`) et historique d'annulation (`UndoState`).
-- **Echiquier (`Board`) :**
-  - Gestion de 13 Bitboards (12 par type/couleur de piece + cases vides).
-  - Execution et annulation de coups (`makeMove` / `unmakeMove`) incluant roques, prise en passant, promotions et horloge des 50 coups.
-  - Detection d'attaques et d'echec (`isSquareAttacked`, `isInCheck`).
-  - Affichage console de la position et des metadonnees (`print`).
-- **Generateur de Coups (`MoveGenerator`) :**
-  - Generation modulaire des coups pseudo-legaux par type de piece avec extraction rapide via `std::countr_zero`.
-  - Filtrage des coups 100 % legaux (`generateLegalMoves`) et generation dediee des captures (`generateLegalCaptures`).
-  - Valide par tests unitaires GoogleTest et **Perft** sur la position initiale (profondeurs 1 a 3 : 20, 400 et 8 902 noeuds).
-- **Interface Graphique Interactive (`GuiClient`) :**
-  - Menu de configuration au demarrage (et touche `M`) : **Humain vs Humain**, **Humain (Blancs) vs IA**, **IA (Blancs) vs Humain** ou **IA vs IA**.
-  - Calcul asynchrone des coups de l'IA (`std::async`) sans bloquer le rendu SFML a 60 FPS.
-  - Rendu 2D du damier 8x8 (`800x800`) avec sprites PNG (`assets/pieces/`), indices des coups legaux et menu de promotion/sous-promotion.
-  - Raccourcis : `Z` ou clic droit pour annuler, `R` pour reinitialiser, `1`–`4` pour changer de mode, `L` pour basculer le niveau de logs IA (`DETAILLE` / `RESUME` / `OFF`), mode `headless` teste via GoogleTest.
-- **Module en cours de developpement :**
-  - `Client` : Boucle interactive en console (squelette pret).
+- **Module UCI Encapsule & Isole (`Chess::Uci`) :**
+  - Nouvelle bibliotheque statique `chess_uci_lib` (alias `Chess::Uci`) et binaire `chess_uci.exe`, pilotables independamment via l'option CMake `BUILD_UCI`.
+  - Support des commandes UCI standard : `uci`, `isready`, `ucinewgame`, `position startpos/fen ... moves ...`, `go movetime/wtime/btime/winc/binc/movestogo/depth/infinite`, `stop` et `quit`.
+  - Logs console IA automatiquement desactives (`LogLevel::Off`) en mode UCI pour garantir une sortie `stdout` strictement conforme au protocole.
+- **Chargement FEN (`Board::loadFromFEN`) :**
+  - Prise en charge complete du parsing FEN (placement des pieces, trait, droits de roque, case en passant, demi-coups et numero du tour) avec validation stricte qui preserve la position courante en cas de chaine invalide.
+- **Gestion dynamique du temps :**
+  - Suppression de la bride artificielle de 4 secondes dans `Engine` et `UciClient` : l'interface SFML conserve un temps par defaut de 4 s (`DEFAULT_SEARCH_TIME_MS`), tandis que CuteChess pilote librement le temps de reflexion jusqu'a un plafond de securite d'1 heure (`MAX_SEARCH_TIME_MS = 3600000`).
+- **Moteur de Recherche Avance (`Engine`) :**
+  - **Table de Transposition Zobrist** (1 048 576 entrees, ~24 Mo) avec stockage des bornes exactes/inferieures/superieures et du meilleur coup.
+  - **Null Move Pruning**, **Principal Variation Search (PVS)** et **Late Move Reductions (LMR)** (incluant la correction critique de recursion a `depth=1`).
+  - **Quiescence Search** avec **Delta Pruning** et detection des repetitions de position.
+  - **Evaluation positionnelle (*Tapered Evaluation*) :** interpolation milieu de partie/finale, PST (dont deux tables pour le Roi), structure de pions, paire de fous, tours sur colonnes ouvertes/semi-ouvertes, controle du centre et securite du roi.
+- **Performances & Tests :**
+  - ~500k–600k NPS en mode `Release` (~2,0 a 2,4 millions de noeuds en ~4 s ; profondeur 12–16 en finale).
+  - 26/26 tests unitaires GoogleTest valides, incluant la nouvelle suite `tests/test_uci.cpp` (protocole UCI, parsing FEN et mat en 1).
+  - **Resultat d'etalonnage CuteChess (`1 min + 1 s`) :** **10 - 0 - 0** face a `Stockfish 2000` (1 mat avec les Noirs et 9 victoires par adjudication), situant **ChessEngine 8** probablement au-dela de ~2350 Elo sur cette echelle.
 
 ### Structure du Projet
 
@@ -73,21 +56,25 @@ Moteur de jeu d'echecs developpe en C++20 moderne, reposant sur une representati
 │   ├── MoveGenerator.hpp
 │   ├── Engine.hpp
 │   ├── Client.hpp
-│   └── GuiClient.hpp
+│   ├── GuiClient.hpp
+│   └── UciClient.hpp
 ├── src/
 │   ├── Board.cpp
 │   ├── MoveGenerator.cpp
 │   ├── Engine.cpp
 │   ├── Client.cpp
 │   ├── GuiClient.cpp
+│   ├── UciClient.cpp
 │   ├── main.cpp
-│   └── gui_main.cpp
+│   ├── gui_main.cpp
+│   └── uci_main.cpp
 └── tests/
     ├── test_board.cpp
     ├── test_movegenerator.cpp
     ├── test_engine.cpp
     ├── test_client.cpp
-    └── test_guiclient.cpp
+    ├── test_guiclient.cpp
+    └── test_uci.cpp
 ```
 
 ### Compilation, Execution et Tests
@@ -100,73 +87,59 @@ Moteur de jeu d'echecs developpe en C++20 moderne, reposant sur une representati
 #### Commandes rapides (MinGW / Windows)
 
 ```powershell
-# 1. Configurer le projet en mode Release optimise (recommande pour l'IA)
+# 1. Configurer le projet en mode Release optimise (recommande pour l'IA et UCI)
 cmake -G "MinGW Makefiles" -B build -DCMAKE_BUILD_TYPE=Release
 
-# 2. Compiler tout le projet (Coeur, GUI, CLI et Tests)
+# 2. Compiler tout le projet (Coeur, CLI, UCI, GUI et Tests)
 cmake --build build --parallel
 
 # 3. Lancer l'interface graphique SFML (depuis la racine du projet)
 .\build\chess_gui.exe
 
-# 4. Executer les tests unitaires
+# 4. Lancer le binaire UCI (pour test manuel ou connexion dans CuteChess / Arena)
+.\build\chess_uci.exe
+
+# 5. Executer la suite de tests unitaires (26 tests)
 ctest --test-dir build --output-on-failure
 ```
 
-Pour la liste complete des commandes de build et de tests par cible (`-DBUILD_GUI=OFF`, `-DBUILD_TESTS=OFF`, etc.), consulter [docs/BUILD_COMMANDS.md](docs/BUILD_COMMANDS.md).
+Pour la liste complete des commandes de build et de tests par cible (`-DBUILD_UCI=OFF`, `-DBUILD_GUI=OFF`, `-DBUILD_TESTS=OFF`, etc.), consulter [docs/BUILD_COMMANDS.md](docs/BUILD_COMMANDS.md).
 
 ---
 
 ## English
 
-Chess engine developed in modern C++20, built on a Bitboard representation (`std::bitset<64>`), a modular CMake architecture, an Alpha-Beta artificial intelligence with move ordering and Quiescence Search, an interactive native C++ graphical interface (SFML 2.6.2), and an automated unit test suite powered by GoogleTest.
+Chess engine developed in modern C++20, built on a Bitboard representation (`std::bitset<64>`), a strictly isolated modular CMake architecture, an advanced search engine (Alpha-Beta, Zobrist Transposition Table, Null Move Pruning, PVS/LMR, Quiescence Search), a full **UCI protocol module** compatible with CuteChess / Arena, an interactive native C++ graphical interface (SFML 2.6.2), and an automated **26-test** GoogleTest suite.
 
 ### Specifications & Technologies
 
-- **Version:** 6.0.0
+- **Version:** 8.0.0
 - **Language:** C++ (Strict C++20 standard)
 - **Build System:** CMake (>= 3.20)
+- **UCI Protocol:** Isolated static library `Chess::Uci` & executable `chess_uci.exe` (no external dependencies)
 - **Graphical Interface:** SFML 2.6.2 (automatic static linking via `FetchContent`)
-- **Unit Testing:** GoogleTest (v1.15.2 via `FetchContent`) & CTest (21 tests)
-- **Architecture:** Strict separation between core engine logic (`Chess::Core`), graphical interface (`GuiClient`), console interface (`Client`), and unit tests (`unit_tests`)
+- **Unit Testing:** GoogleTest (v1.15.2 via `FetchContent`) & CTest (26 tests)
+- **Architecture:** Strict separation between core engine logic (`Chess::Core`), UCI protocol (`Chess::Uci`), graphical interface (`GuiClient`), console interface (`Client`), and unit tests (`unit_tests`)
 
-### What's New in Version 6.0.0
+### What's New in Version 8.0.0
 
-- **Advanced Search & Pruning (`Engine`):**
-  - Iterative Deepening paired with **Alpha-Beta** pruning, capped at **4 seconds** per move.
-  - Move ordering: previous-iteration PV move, promotions, **MVV-LVA** captures, and Killer Moves.
-  - **Quiescence Search** over legal captures (`generateLegalCaptures`) to eliminate the horizon effect.
-- **Positional Evaluation (Tapered Evaluation):**
-  - Smooth phase interpolation between middlegame and endgame.
-  - Piece-Square Tables (PST) including separate middlegame and endgame tables for the King.
-  - Pawn structure (doubled and isolated pawn penalties, rank-scaled passed pawn bonuses).
-  - Bishop pair bonus, open/semi-open file rook bonuses, center control, and king safety (pawn shield and enemy pressure).
-- **Real-Time AI Telemetry & Logging:**
-  - `SearchStats` struct (`getLastSearchStats()`) exposing completed depth, score, nodes (total and quiescence), Alpha-Beta cutoff rate, elapsed time, and `NPS`.
-  - Three configurable log levels (`LogLevel::Off`, `Summary`, `Detailed`), toggled live in-game with the **`L`** key.
-- **Performance & Code Quality:**
-  - ~450k–530k NPS in `Release` mode (consistent depth 6–7 in 4 s), with Alpha-Beta cutoff rates around 47–57%.
-  - Refactored `Engine` and `GuiClient` for readability and maintainability, plus a new `SearchStats` unit test (21/21 tests passing).
-
-### Current Project Status
-
-- **Types & Structures (`Types.hpp`):** Representation of pieces, colors, squares (`a1`–`h8`), castling rights, moves (`Move`), and undo history (`UndoState`).
-- **Board (`Board`):**
-  - Management of 13 Bitboards (12 per piece type/color + empty squares).
-  - Move execution and rollback (`makeMove` / `unmakeMove`) supporting castling, en passant, promotions, and the 50-move rule clock.
-  - Attack and check detection (`isSquareAttacked`, `isInCheck`).
-  - Console rendering of the board state and game metadata (`print`).
-- **Move Generator (`MoveGenerator`):**
-  - Modular pseudo-legal move generation per piece type using fast bit scanning via `std::countr_zero`.
-  - Full legal move filtering (`generateLegalMoves`) and dedicated tactical capture generation (`generateLegalCaptures`).
-  - Verified with GoogleTest unit tests and **Perft** on the starting position (depths 1 to 3: 20, 400, and 8,902 nodes).
-- **Interactive Graphical Interface (`GuiClient`):**
-  - Startup setup menu (and `M` shortcut): **Human vs Human**, **Human (White) vs AI**, **AI (White) vs Human**, or **AI vs AI**.
-  - Asynchronous AI move computation (`std::async`) keeping the SFML 60 FPS render loop responsive.
-  - 2D rendering of the 8x8 board (`800x800`) with PNG sprites (`assets/pieces/`), legal move hints, and an interactive promotion/underpromotion menu.
-  - Shortcuts: `Z` or right-click to undo, `R` to reset, `1`–`4` to switch modes, `L` to cycle AI performance log levels (`Detailed` / `Summary` / `Off`), plus a `headless` mode tested with GoogleTest.
-- **Module in progress:**
-  - `Client`: Interactive console game loop (skeleton ready).
+- **Encapsulated & Isolated UCI Module (`Chess::Uci`):**
+  - New `chess_uci_lib` static library (alias `Chess::Uci`) and `chess_uci.exe` executable, independently toggleable via the `BUILD_UCI` CMake option.
+  - Supports standard UCI commands: `uci`, `isready`, `ucinewgame`, `position startpos/fen ... moves ...`, `go movetime/wtime/btime/winc/binc/movestogo/depth/infinite`, `stop`, and `quit`.
+  - Automatically disables AI console logging (`LogLevel::Off`) in UCI mode to keep `stdout` strictly protocol-compliant.
+- **FEN Loading (`Board::loadFromFEN`):**
+  - Full FEN parsing (piece placement, side to move, castling rights, en passant square, half-move clock, and full-move number) with strict validation that preserves the previous board state on invalid input.
+- **Dynamic Time Management:**
+  - Removed the hard-coded 4-second cap in `Engine` and `UciClient`: the SFML GUI keeps a 4 s default (`DEFAULT_SEARCH_TIME_MS`), while CuteChess can dynamically control search time up to a 1-hour safety ceiling (`MAX_SEARCH_TIME_MS = 3600000`).
+- **Advanced Search Engine (`Engine`):**
+  - **Zobrist Transposition Table** (1,048,576 entries, ~24 MB) storing exact/lower/upper bounds and best moves.
+  - **Null Move Pruning**, **Principal Variation Search (PVS)**, and **Late Move Reductions (LMR)** (including the critical `depth=1` recursion fix).
+  - **Quiescence Search** with **Delta Pruning** and repetition detection.
+  - **Positional Evaluation (Tapered Evaluation):** middlegame/endgame phase interpolation, PST (including separate middlegame and endgame King tables), pawn structure, bishop pair, open/semi-open file rook bonuses, center control, and king safety.
+- **Performance & Testing:**
+  - ~500k–600k NPS in `Release` mode (~2.0M to 2.4M nodes in ~4 s; depth 12–16 in endgames).
+  - 26/26 GoogleTest unit tests passing, including the new `tests/test_uci.cpp` suite (UCI handshake, FEN validation, and mate-in-1 detection).
+  - **CuteChess Calibration Result (`1 min + 1 s`):** **10 - 0 - 0** against `Stockfish 2000` (1 checkmate as Black and 9 adjudication wins), placing **ChessEngine 8** likely above ~2350 Elo on this scale.
 
 ### Project Structure
 
@@ -186,21 +159,25 @@ Chess engine developed in modern C++20, built on a Bitboard representation (`std
 │   ├── MoveGenerator.hpp
 │   ├── Engine.hpp
 │   ├── Client.hpp
-│   └── GuiClient.hpp
+│   ├── GuiClient.hpp
+│   └── UciClient.hpp
 ├── src/
 │   ├── Board.cpp
 │   ├── MoveGenerator.cpp
 │   ├── Engine.cpp
 │   ├── Client.cpp
 │   ├── GuiClient.cpp
+│   ├── UciClient.cpp
 │   ├── main.cpp
-│   └── gui_main.cpp
+│   ├── gui_main.cpp
+│   └── uci_main.cpp
 └── tests/
     ├── test_board.cpp
     ├── test_movegenerator.cpp
     ├── test_engine.cpp
     ├── test_client.cpp
-    └── test_guiclient.cpp
+    ├── test_guiclient.cpp
+    └── test_uci.cpp
 ```
 
 ### Build, Run & Test
@@ -213,17 +190,20 @@ Chess engine developed in modern C++20, built on a Bitboard representation (`std
 #### Quick Start (MinGW / Windows)
 
 ```powershell
-# 1. Configure the project in optimized Release mode (recommended for AI performance)
+# 1. Configure the project in optimized Release mode (recommended for AI and UCI)
 cmake -G "MinGW Makefiles" -B build -DCMAKE_BUILD_TYPE=Release
 
-# 2. Build all targets (Core, GUI, CLI, and Tests)
+# 2. Build all targets (Core, CLI, UCI, GUI, and Tests)
 cmake --build build --parallel
 
 # 3. Launch the SFML graphical interface (from project root)
 .\build\chess_gui.exe
 
-# 4. Run unit tests
+# 4. Launch the UCI executable (for manual testing or CuteChess / Arena integration)
+.\build\chess_uci.exe
+
+# 5. Run the unit test suite (26 tests)
 ctest --test-dir build --output-on-failure
 ```
 
-For the complete list of build and per-target test commands (`-DBUILD_GUI=OFF`, `-DBUILD_TESTS=OFF`, etc.), see [docs/BUILD_COMMANDS.md](docs/BUILD_COMMANDS.md).
+For the complete list of build and per-target test commands (`-DBUILD_UCI=OFF`, `-DBUILD_GUI=OFF`, `-DBUILD_TESTS=OFF`, etc.), see [docs/BUILD_COMMANDS.md](docs/BUILD_COMMANDS.md).

@@ -1,7 +1,7 @@
 cmake_minimum_required(VERSION 3.20)
 
 project(ChessEngine
-    VERSION 5.0.0
+    VERSION 7.1.0
     LANGUAGES CXX
 )
 
@@ -32,7 +32,42 @@ add_executable(chess_engine
 
 target_link_libraries(chess_engine PRIVATE Chess::Core)
 
-# 3. Interface Graphique (SFML)
+# 3. Module UCI isole (Chess::Uci + executable chess_uci)
+option(BUILD_UCI "Activer la compilation du module UCI (CuteChess / Arena)" ON)
+
+if(BUILD_UCI)
+    add_library(chess_uci_lib STATIC
+        src/UciClient.cpp
+    )
+
+    add_library(Chess::Uci ALIAS chess_uci_lib)
+
+    target_include_directories(chess_uci_lib PUBLIC
+        ${CMAKE_CURRENT_SOURCE_DIR}/include
+    )
+
+    target_link_libraries(chess_uci_lib PUBLIC
+        Chess::Core
+    )
+
+    add_executable(chess_uci
+        src/uci_main.cpp
+    )
+
+    target_link_libraries(chess_uci PRIVATE
+        Chess::Uci
+    )
+
+    if(MSVC)
+        target_compile_options(chess_uci_lib PRIVATE /W4 /permissive-)
+        target_compile_options(chess_uci PRIVATE /W4 /permissive-)
+    else()
+        target_compile_options(chess_uci_lib PRIVATE -Wall -Wextra -Wpedantic)
+        target_compile_options(chess_uci PRIVATE -Wall -Wextra -Wpedantic)
+    endif()
+endif()
+
+# 4. Interface Graphique (SFML)
 option(BUILD_GUI "Activer la compilation de l'interface graphique SFML" ON)
 
 if(BUILD_GUI)
@@ -67,7 +102,7 @@ if(BUILD_GUI)
     endif()
 endif()
 
-# 4. Warnings
+# 5. Warnings
 if(MSVC)
     target_compile_options(chess_core PRIVATE /W4 /permissive-)
     target_compile_options(chess_engine PRIVATE /W4 /permissive-)
@@ -76,7 +111,7 @@ else()
     target_compile_options(chess_engine PRIVATE -Wall -Wextra -Wpedantic)
 endif()
 
-# 5. Tests Unitaires
+# 6. Tests Unitaires
 option(BUILD_TESTS "Activer la compilation des tests unitaires" ON)
 
 if(BUILD_TESTS)
@@ -101,6 +136,15 @@ if(BUILD_TESTS)
         Chess::Core
         GTest::gtest_main
     )
+
+    if(BUILD_UCI)
+        target_sources(unit_tests PRIVATE
+            tests/test_uci.cpp
+        )
+        target_link_libraries(unit_tests PRIVATE
+            Chess::Uci
+        )
+    endif()
 
     if(BUILD_GUI)
         target_sources(unit_tests PRIVATE
